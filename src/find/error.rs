@@ -15,9 +15,8 @@ use uucore::diagnostics::Snapshot;
 #[error("{message}")]
 pub struct ParseError {
     message: String,
-    /// Index of the offending argument, relative to the argument slice this
-    /// error was created in. [`ParseError::shift`] moves it along at each
-    /// parsing-layer boundary until it indexes the process's full argv.
+    /// Index of the offending argument in the slice being parsed; see
+    /// [`ParseError::shift`].
     arg_index: Option<usize>,
     label: Option<String>,
     help: Option<String>,
@@ -73,16 +72,13 @@ impl ParseError {
         }
     }
 
-    /// Draws the error under the offending argument on stderr, headed by the
-    /// plain message line. Returns `false`, having printed nothing, when the
-    /// error names no argument.
+    /// Draws the report on stderr. Returns `false` if there is no argument to
+    /// point at.
     pub fn render(&self, argv: &[&str]) -> bool {
         let Some(arg_index) = self.arg_index else {
             return false;
         };
-        // uucore translates the "Help:" label from its own embedded strings;
-        // without a localizer it prints the raw message id instead. Done here
-        // so that only a drawn report pays for it.
+        // Needed for uucore's "Help:" label; done lazily so only reports pay.
         let _ = uucore::locale::setup_localization("find");
         Snapshot::with_program(argv).render(
             arg_index,
@@ -99,10 +95,7 @@ pub fn closest_match<'a>(
     input: &str,
     candidates: impl IntoIterator<Item = &'a str>,
 ) -> Option<&'a str> {
-    // Allow one edit for short predicates and more for longer ones, but never
-    // so many that unrelated names start matching. Two edits is the useful
-    // minimum for anything but the shortest names, since a swapped pair of
-    // letters already costs that much.
+    // A swapped pair of letters costs two edits.
     let input_length = input.chars().count();
     let max_distance = match input_length {
         0..=3 => 1,
@@ -113,11 +106,7 @@ pub fn closest_match<'a>(
     candidates
         .into_iter()
         .map(|candidate| (edit_distance(input, candidate), candidate))
-        // A suggestion is only worth making if more of what was typed survives
-        // it than not. Without this, every two-character candidate sits one
-        // edit from every other, and `-H` -- a real option a user is likely to
-        // misplace after the path operand -- would be "corrected" to whichever
-        // short predicate happens to come first in the candidate list.
+        // Keep most of the input, so `-H` is not "corrected" to `-a`.
         .filter(|(distance, _)| *distance <= max_distance && distance * 2 < input_length)
         .min_by_key(|(distance, candidate)| (*distance, candidate.len()))
         .map(|(_, candidate)| candidate)
@@ -160,7 +149,6 @@ mod tests {
 
     #[test]
     fn render_without_an_index_draws_nothing() {
-        // Nothing to point at: the caller has to print the plain line.
         let error = ParseError::new("something went wrong");
         assert!(!error.render(&["find", "/srv"]));
     }
@@ -208,13 +196,9 @@ mod tests {
 
     #[test]
     fn closest_match_rejects_short_input() {
-        // `-H` is one edit from any other two-character name, so a suggestion
-        // here would be a coin toss dressed up as advice.
         let candidates = ["-a", "-o", "-ls", "-name"];
         assert_eq!(closest_match("-H", candidates), None);
         assert_eq!(closest_match("-P", candidates), None);
-        // Three characters leave a majority intact after a single edit, so a
-        // suggestion is fair game again.
         assert_eq!(closest_match("-lz", candidates), Some("-ls"));
     }
 

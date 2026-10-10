@@ -185,10 +185,7 @@ fn mindepth_exceeds_maxdepth_outputs_nothing() {
 
 #[test]
 fn expression_diagnostics_stay_out_of_the_way_of_scripts() {
-    // A test harness captures stderr, so it is never a terminal and the error
-    // must stay the single GNU-compatible line -- which is what the GNU and
-    // bfs compatibility suites assert on. `never` holds even at a terminal;
-    // any value other than `always` reads as unset rather than as "on".
+    // stderr is captured here, so only `always` turns the report on.
     for value in [None, Some(""), Some("never"), Some("NEVER"), Some("1")] {
         let mut command = ucmd();
         command.args(&["-true", "-o", "-nmae", "x"]);
@@ -202,8 +199,6 @@ fn expression_diagnostics_stay_out_of_the_way_of_scripts() {
 
 #[test]
 fn expression_diagnostics_underline_the_bad_argument() {
-    // Asking for a report has to produce one, including at a redirected
-    // stderr like this test's.
     for value in ["always", "ALWAYS"] {
         let output = ucmd()
             .args(&["-true", "-o", "-nmae", "x"])
@@ -213,8 +208,6 @@ fn expression_diagnostics_underline_the_bad_argument() {
             .stderr_str()
             .to_owned();
 
-        // The plain message still leads, so nothing that matched before stops
-        // matching.
         assert!(output.starts_with(&format!("{REPORT_PROGRAM}: unknown predicate `-nmae'\n")));
         assert!(output.contains("-true -o -nmae x"));
         assert!(output.contains("not a known predicate"));
@@ -226,9 +219,7 @@ fn expression_diagnostics_underline_the_bad_argument() {
 
 #[test]
 fn expression_diagnostics_do_not_guess_at_two_letter_arguments() {
-    // `-H` is a real option, valid only before the paths; put it after them and
-    // it reaches the expression parser. Every two-character predicate is one
-    // edit away from it, so any suggestion here would be arbitrary.
+    // `-H` after the paths is one edit from every two-letter predicate.
     let output = ucmd()
         .args(&[".", "-H"])
         .env("UUTILS_DIAG", "always")

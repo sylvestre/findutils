@@ -338,9 +338,7 @@ fn parse_args(args: &[&str]) -> Result<ParsedInfo, Box<dyn Error>> {
     if !paths_given {
         paths.push(".".to_string());
     }
-    // The matcher builder only sees the expression part of the command line, so
-    // any argument index it reports has to be moved back to where that part
-    // started.
+    // Make error indices relative to `args`, not the expression slice.
     let matcher = matchers::build_top_level_matcher(&args[i..], &mut config)
         .map_err(|e| ParseError::shift(e, i))?;
     let mut files0_paths = None;
@@ -667,8 +665,7 @@ pub fn find_main(args: &[&str], deps: &dyn Dependencies) -> i32 {
         Err(e) => {
             // `do_find` was handed argv without the program name.
             let e = ParseError::shift(e, 1);
-            // Only at a terminal or with `UUTILS_DIAG=always`, so captured
-            // output (the GNU and bfs suites) keeps the single GNU line.
+            // Only at a terminal or with `UUTILS_DIAG=always`.
             let rendered = uucore::diagnostics::enabled()
                 && e.downcast_ref::<ParseError>()
                     .is_some_and(|parse_error| parse_error.render(args));
