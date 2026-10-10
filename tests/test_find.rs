@@ -24,9 +24,6 @@ use common::test_helpers::fix_up_slashes;
 
 mod common;
 
-/// How `find` names itself in errors.
-const PROGRAM: &str = "find";
-
 /// How uucore heads an expression report: argv[0]'s base name, which keeps the
 /// `.exe` on Windows.
 const REPORT_PROGRAM: &str = if cfg!(windows) { "find.exe" } else { "find" };
@@ -199,10 +196,7 @@ fn expression_diagnostics_stay_out_of_the_way_of_scripts() {
             command.env("UUTILS_DIAG", value);
         }
         let output = command.fails().no_stdout().stderr_str().to_owned();
-        assert_eq!(
-            output.trim_end(),
-            format!("{PROGRAM}: unknown predicate `-nmae'")
-        );
+        assert_eq!(output.trim_end(), "find: unknown predicate `-nmae'");
     }
 }
 
@@ -1604,7 +1598,7 @@ fn find_printf_width_too_large() {
             "%70000s\\n",
         ])
         .fails()
-        .stderr_contains(format!("{PROGRAM}: Format width too large"));
+        .stderr_contains("find: Format width too large");
     ucmd()
         .args(&[
             "./test_data/simple",
@@ -1614,7 +1608,7 @@ fn find_printf_width_too_large() {
             "%99999999999999999999s\\n",
         ])
         .fails()
-        .stderr_contains(format!("{PROGRAM}: Invalid format width"));
+        .stderr_contains("find: Invalid format width");
 }
 
 #[test]
@@ -1649,7 +1643,7 @@ fn find_printf_multibyte_char_after_directive() {
     ucmd()
         .args(&["./test_data/simple", "-maxdepth", "0", "-printf", "%A€"])
         .fails()
-        .stderr_contains(format!("{PROGRAM}: Invalid time specifier"));
+        .stderr_contains("find: Invalid time specifier");
 }
 
 #[cfg(unix)]
@@ -2099,21 +2093,18 @@ fn find_newer_xy() {
                 .no_stderr();
         }
 
-        ucmd()
-            .args(&[".", arg, "invalid"])
-            .fails()
-            .stderr_only(format!(
-                "{PROGRAM}: I cannot figure out how to interpret ‘invalid’ as a date or time\n"
-            ));
+        ucmd().args(&[".", arg, "invalid"]).fails().stderr_only(
+            "find: I cannot figure out how to interpret ‘invalid’ as a date or time\n",
+        );
     }
 
     #[cfg(target_os = "linux")]
     ucmd()
         .args(&[".", "-newerBt", "jan 01, 2000"])
         .fails()
-        .stderr_only(format!(
-            "{PROGRAM}: This system does not provide a way to find the birth time of a file.\n"
-        ));
+        .stderr_only(
+            "find: This system does not provide a way to find the birth time of a file.\n",
+        );
 }
 
 #[test]
@@ -2135,9 +2126,9 @@ fn find_age_range() {
             ucmd()
                 .args(&["test_data/simple", arg, time_string])
                 .fails()
-                .stderr_contains(format!(
-                    "{PROGRAM}: Expected a decimal integer (with optional + or - prefix) argument to"
-                ))
+                .stderr_contains(
+                    "find: Expected a decimal integer (with optional + or - prefix) argument to",
+                )
                 .no_stdout();
         }
     }
